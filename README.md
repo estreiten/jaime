@@ -86,6 +86,8 @@ For example, in the `config.js` file:
 ### Action parameters
 Put a ``params.txt`` file in the action folder, one value per line: the board shows a combo next to the RUN button and the selected value is passed to the script as its first argument (``$1``).<br>
 With ``multiple: true`` in the action config, the board shows a checkbox list instead. The checked values are passed comma separated (``value1,value2``); with nothing checked the script gets no argument (meaning "all").<br>
+Add ``required: true`` so nothing checked is not allowed: the RUN button stays disabled until something is checked (and the server refuses a run without a parameter). Those actions can't be run from the SIMPLE view.<br>
+A ``---`` line in ``params.txt`` is shown as a separator (e.g. to put group options like "All" at the end).<br>
 Both work for local and bot actions.
 
 ### Action groups

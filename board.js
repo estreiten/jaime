@@ -4,21 +4,32 @@ const actionManager = require('./action.js');
 // Display only: "1.2" is shown as "1.2.0"; the real version is still what gets selected and sent
 const displayVersion = (version) => /^\d+\.\d+$/.test(version) ? `${version}.0` : version
 
-// Action params: a select, or with "multiple: true" a checkbox list (nothing checked = all)
+// Action params: a select, or with "multiple: true" a checkbox list.
+// Nothing checked = all, unless "required: true" (then RUN stays disabled until something is checked).
+// A "---" line in params.txt is a separator.
 const paramsHtml = (action) => {
   if (!action.params || action.params.length === 0) {
     return ''
   }
   if (action.multiple) {
-    return `<details class="params params-multiple my-1">
-              <summary class="params-btn">All</summary>
-              <div class="params-list">
-                ${action.params.reduce((html, param) => html += `<label><input type="checkbox" value="${param}" onchange="updateParamsSummary(this)"> ${param}</label>`, '')}
-              </div>
+    const items = action.params.reduce((html, param) => html += param === '---' ? '<hr>' :
+      `<label><input type="checkbox" value="${param}" onchange="updateParamsSummary(this)"> ${param}</label>`, '')
+    return `<details class="params params-multiple my-1"${action.required ? ' data-required' : ''}>
+              <summary class="params-btn">${action.required ? 'Select' : 'All'}</summary>
+              <div class="params-list">${items}</div>
             </details> `
   }
-  return `<select class="params params-btn my-1">${action.params.reduce((html, param) => html += `<option value="${param}">${param}</option>`, '')}</select> `
+  const options = action.params.reduce((html, param) => html += param === '---' ? '<option disabled>──────</option>' :
+    `<option value="${param}">${param}</option>`, '')
+  return `<select class="params params-btn my-1">${options}</select> `
 }
+
+// RUN button: disabled while running, or while a required param is not chosen yet
+const runBtnClass = (action, status) => {
+  const needsParam = action.multiple && action.required && action.params && action.params.length > 0
+  return (status == -1 || needsParam ? ' btn-disabled' : '')
+}
+const runBtnData = (action, status) => (status == -1 ? ' data-running' : '') + (action.multiple && action.required ? ' data-needs-param' : '')
 
 const getStatusTxt = (status) => {
   if (isNaN(status)) {
@@ -109,7 +120,9 @@ const actionsBtns = (actions) => {
     const action = actions[index];
     const hasLogs = !!action.logs && action.logs.length > 0
     const status = hasLogs ? action.logs[0].status : -2
-    html += `<div class="btn primary flex mr-2 mb-2${status === -1 ? ' btn-disabled' : ''}"
+    const needsParam = action.multiple && action.required
+    html += `<div class="btn primary flex mr-2 mb-2${status === -1 || needsParam ? ' btn-disabled' : ''}"
+              ${needsParam ? 'title="Choose what to run in the DETAIL view"' : ''}
               onclick="triggerAction(this, '${action.key}'${action.bot  !== undefined ? ', ' + action.bot : ''})">
               ${status === -1 ? '<div class="icon icon-progress">⌛</div>' : ''}
               ${action.name.toUpperCase()}
@@ -163,7 +176,7 @@ const actionsGrid = (actions, showHeader = true) => {
                     📋<span class="ml-2">LOGS</span>
                   </div>
                   ${paramsHtml(action)}
-                  <div class="btn condensed primary my-1${status == -1 ? ' btn-disabled' : ''}"
+                  <div class="btn condensed primary my-1${runBtnClass(action, status)}"${runBtnData(action, status)}
                     onclick="triggerAction(this, '${action.key}'${action.bot  !== undefined ? ', ' + action.bot : ''})">
                     ▶<span class="ml-2">RUN</span>
                   </div>
@@ -221,7 +234,7 @@ const actionsCatalog = (actions) => {
                     📋<span class="ml-2">LOGS</span>
                   </div>
                   ${paramsHtml(action)}
-                  <div class="btn condensed primary my-1${status == -1 ? ' btn-disabled' : ''}"
+                  <div class="btn condensed primary my-1${runBtnClass(action, status)}"${runBtnData(action, status)}
                     onclick="triggerAction(this, '${action.key}'${action.bot  !== undefined ? ', ' + action.bot : ''})">
                     ▶<span class="ml-2">RUN</span>
                   </div>

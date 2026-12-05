@@ -159,7 +159,8 @@ app.post('/action', async (req, res) => {
     if (authorized(req)) {
       if (!!req.body.key) {
         if (req.body.bot === undefined) {
-          if (config.actions.some(action => action.key === req.body.key)) {
+          const action = config.actions.find(action => action.key === req.body.key)
+          if (action && !(action.required && !req.body.param)) {
             actionManager.execute(req.body.key, req.body.param)
             res.sendStatus(200)
           } else {

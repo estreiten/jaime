@@ -38,6 +38,7 @@ const getInfo = async () => {
             if (Array.isArray(action.params) && action.params.length > 0) {
               out.params = action.params
               out.multiple = !!action.multiple
+              out.required = !!action.required
             }
             if (!!botInfo.name) {
               out.group = botInfo.name

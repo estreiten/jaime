@@ -240,13 +240,18 @@ const listLogs = async (type, key, name, bot) => {
   }
 }
 
-// Checkbox params: the summary shows "All" or how many are checked
+// Checkbox params: the summary shows "All"/"Select" or how many are checked;
+// with "required" the RUN button is enabled only when something is checked
 const updateParamsSummary = (checkboxEl) => {
   const multipleEl = checkboxEl.closest('.params-multiple')
   const count = multipleEl.querySelectorAll('input[type="checkbox"]:checked').length
-  multipleEl.querySelector('summary').textContent = count === 0 ? 'All' : `${count} selected`
+  const required = multipleEl.hasAttribute('data-required')
+  multipleEl.querySelector('summary').textContent = count > 0 ? `${count} selected` : required ? 'Select' : 'All'
+  const runEl = Array.from(multipleEl.parentNode.children).find(node => node.hasAttribute && node.hasAttribute('data-needs-param'))
+  if (runEl && !runEl.hasAttribute('data-running')) {
+    runEl.classList.toggle('btn-disabled', count === 0)
+  }
 }
-
 const triggerAction = async (btnEl, actionKey, bot) => {
    if (!btnEl.classList.contains('btn-disabled')) {
     btnEl.classList.add('btn-disabled')

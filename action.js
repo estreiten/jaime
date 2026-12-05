@@ -23,6 +23,7 @@ const getActions = async () => {
       logs: getLogs(action.key),
       cron: action.cron,
       multiple: !!action.multiple,
+      required: !!action.required,
       subgroup: action.group,
       bot: null
     }
