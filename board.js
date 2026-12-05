@@ -4,6 +4,22 @@ const actionManager = require('./action.js');
 // Display only: "1.2" is shown as "1.2.0"; the real version is still what gets selected and sent
 const displayVersion = (version) => /^\d+\.\d+$/.test(version) ? `${version}.0` : version
 
+// Action params: a select, or with "multiple: true" a checkbox list (nothing checked = all)
+const paramsHtml = (action) => {
+  if (!action.params || action.params.length === 0) {
+    return ''
+  }
+  if (action.multiple) {
+    return `<details class="params params-multiple my-1">
+              <summary class="params-btn">All</summary>
+              <div class="params-list">
+                ${action.params.reduce((html, param) => html += `<label><input type="checkbox" value="${param}" onchange="updateParamsSummary(this)"> ${param}</label>`, '')}
+              </div>
+            </details> `
+  }
+  return `<select class="params params-btn my-1">${action.params.reduce((html, param) => html += `<option value="${param}">${param}</option>`, '')}</select> `
+}
+
 const getStatusTxt = (status) => {
   if (isNaN(status)) {
     return 'progress'
@@ -102,9 +118,10 @@ const actionsBtns = (actions) => {
   return html
 }
 
-const actionsGrid = (actions) => {
-  let html = `<div class="grid">
-                <div class="grid-header">
+const actionsGrid = (actions, showHeader = true) => {
+  let html = `<div class="grid">`
+  if (showHeader) {
+    html += `<div class="grid-header">
                   <div class="grid-col col-2 justify-center">NAME</div>
                   <div class="grid-col col-3 justify-center">LAST RUN</div>
                   <div class="grid-col col-2 justify-center">
@@ -115,6 +132,7 @@ const actionsGrid = (actions) => {
                   </div>
                   <div class="grid-col justify-center">ACTIONS</div>
                 </div>`
+  }
   for (let index = 0; index < actions.length; index++) {
     const action = actions[index];
     const hasLogs = !!action.logs && action.logs.length > 0
@@ -144,9 +162,7 @@ const actionsGrid = (actions) => {
                     onclick="listLogs('action', '${action.key}', '${action.name}'${action.bot  !== undefined && action.bot !== null  ? ', ' + action.bot : ''})">
                     📋<span class="ml-2">LOGS</span>
                   </div>
-                  ${!!action.params && action.params.length > 0 ?
-                    `<select>${action.params.reduce((html, param) => html += `<option value="${param}">${param}</option>`, '')}</select> ` : ''
-                  }
+                  ${paramsHtml(action)}
                   <div class="btn condensed primary my-1${status == -1 ? ' btn-disabled' : ''}"
                     onclick="triggerAction(this, '${action.key}'${action.bot  !== undefined ? ', ' + action.bot : ''})">
                     ▶<span class="ml-2">RUN</span>
@@ -204,9 +220,7 @@ const actionsCatalog = (actions) => {
                     onclick="listLogs('action', '${action.key}', '${action.name}'${action.bot  !== undefined && action.bot !== null  ? ', ' + action.bot : ''})">
                     📋<span class="ml-2">LOGS</span>
                   </div>
-                  ${!!action.params && action.params.length > 0 ?
-                  `<select>${action.params.reduce((html, param) => html += `<option value="${param}">${param}</option>`, '')}</select> ` : ''
-                  }
+                  ${paramsHtml(action)}
                   <div class="btn condensed primary my-1${status == -1 ? ' btn-disabled' : ''}"
                     onclick="triggerAction(this, '${action.key}'${action.bot  !== undefined ? ', ' + action.bot : ''})">
                     ▶<span class="ml-2">RUN</span>
@@ -220,13 +234,22 @@ const actionsCatalog = (actions) => {
   return html
 }
 
+// One box per server (VM); inside it, actions with a "group" in their config are shown under that subtitle
 const actionGroupHtml = (group, actions, renderFn, cls) => {
   let html = `<div class="flex flex-column container-embed mb-2 mr-2 ${cls || ''}">`
   if (group !== 'undefined') {
     html += `<h4 class="text-header ma-0">${group}</h4>`
   }
-  html += `<div class="flex flex-wrap mt-4">${renderFn(actions)}</div>
-          </div>`
+  const bySubgroup = actions.groupBy('subgroup').undefinedFirst()
+  let first = true
+  for (const subgroup in bySubgroup) {
+    if (subgroup !== 'undefined') {
+      html += `<h5 class="text-subheader">${subgroup}</h5>`
+    }
+    html += `<div class="flex flex-wrap ${subgroup !== 'undefined' ? 'mt-1' : 'mt-4'}">${renderFn(bySubgroup[subgroup], first)}</div>`
+    first = false
+  }
+  html += '</div>'
   return html
 }
 

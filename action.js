@@ -22,6 +22,8 @@ const getActions = async () => {
       notify: action.notify,
       logs: getLogs(action.key),
       cron: action.cron,
+      multiple: !!action.multiple,
+      subgroup: action.group,
       bot: null
     }
     if (!!action.cron) {

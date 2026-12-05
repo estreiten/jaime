@@ -29,10 +29,15 @@ const getInfo = async () => {
               key: action.key,
               logs: action.logs,
               cron: action.cron,
+              subgroup: action.group,
               bot: index
             }
             if (!!action.cron) {
               out.isPaused = action.isPaused
+            }
+            if (Array.isArray(action.params) && action.params.length > 0) {
+              out.params = action.params
+              out.multiple = !!action.multiple
             }
             if (!!botInfo.name) {
               out.group = botInfo.name

@@ -240,14 +240,28 @@ const listLogs = async (type, key, name, bot) => {
   }
 }
 
+// Checkbox params: the summary shows "All" or how many are checked
+const updateParamsSummary = (checkboxEl) => {
+  const multipleEl = checkboxEl.closest('.params-multiple')
+  const count = multipleEl.querySelectorAll('input[type="checkbox"]:checked').length
+  multipleEl.querySelector('summary').textContent = count === 0 ? 'All' : `${count} selected`
+}
+
 const triggerAction = async (btnEl, actionKey, bot) => {
    if (!btnEl.classList.contains('btn-disabled')) {
     btnEl.classList.add('btn-disabled')
     btnEl.innerHTML = '<div class="icon icon-progress">⌛</div>' + btnEl.innerHTML
     let params = bot !== null ? {key: actionKey, bot} : {key: actionKey}
     const selectEl = Array.from(btnEl.parentNode.children).find(node => node.tagName === 'SELECT')
+    const multipleEl = Array.from(btnEl.parentNode.children).find(node => node.classList && node.classList.contains('params-multiple'))
     if (selectEl && selectEl.value) {
       params.param = selectEl.value
+    } else if (multipleEl) {
+      // Checked values, comma separated; nothing checked = no param (the script runs over all)
+      const checked = Array.from(multipleEl.querySelectorAll('input[type="checkbox"]:checked')).map(el => el.value)
+      if (checked.length > 0) {
+        params.param = checked.join(',')
+      }
     }
     request('/action','post', params).then(() => {
       setTimeout(() => { location.reload() }, 1000 * 60 * 1)
@@ -309,3 +323,11 @@ const sendSmoke = () => {
     dialogEl.style.display = 'flex'
   })
 }
+// Close an open params dropdown when clicking outside of it
+document.addEventListener('click', (event) => {
+  document.querySelectorAll('details.params-multiple[open]').forEach(el => {
+    if (!el.contains(event.target)) {
+      el.removeAttribute('open')
+    }
+  })
+})

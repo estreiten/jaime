@@ -83,6 +83,11 @@ For example, in the `config.js` file:
   Note: make sure that the script files have the corresponding permissions to be executed by Jaime.<br>
   Optional: you can also specify the ``root`` option in the action config. The action script will run in the folder specified by that property.
 
+### Action parameters
+Put a ``params.txt`` file in the action folder, one value per line: the board shows a combo next to the RUN button and the selected value is passed to the script as its first argument (``$1``).<br>
+With ``multiple: true`` in the action config, the board shows a checkbox list instead. The checked values are passed comma separated (``value1,value2``); with nothing checked the script gets no argument (meaning "all").<br>
+Both work for local and bot actions.
+
 ### Action groups
 You can group actions by the system where they are hosted.<br>
 To do so, you only need to define the ``name`` property at the root of the config file. <br>
@@ -93,6 +98,13 @@ For example:
       auth: ...
       ...
     }
+
+Inside each system you can also split the actions in subgroups with the ``group`` property of each action (bot actions too); the board shows them under that subtitle:
+
+    actions: [
+      { name: 'Reboot', key: 'reboot', group: 'Maintenance' },
+      { name: 'Build', key: 'build', group: 'Build & deploy' }
+    ]
 
 ### Scheduled actions
 You can tell Jaime to run actions automatically following a specified schedule.<br>
