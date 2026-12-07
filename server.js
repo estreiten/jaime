@@ -5,6 +5,7 @@ const authService = require('./auth.js');
 const envManager = require('./env.js');
 const botManager = require('./bot.js');
 const actionManager = require('./action.js');
+const { runPreview } = require('./preview');
 const board = require('./board.js');
 
 const smokeEnabled = config.smoke !== false
@@ -179,6 +180,29 @@ app.post('/action', async (req, res) => {
   } catch (err) {
     console.error(err.message)
     res.sendStatus(500)
+  }
+})
+
+// "confirm: true" actions: what the action would do (its preview.sh), before running it
+app.post('/preview', async (req, res) => {
+  try {
+    if (authorized(req)) {
+      if (req.body.bot === undefined) {
+        const action = !!req.body.key && config.actions.find(action => action.key === req.body.key)
+        if (action && !(action.required && !req.body.param)) {
+          res.send(await runPreview(action, req.body.param))
+        } else {
+          res.sendStatus(400)
+        }
+      } else {
+        res.send(await botManager.previewAction(req.body.bot, req.body.key, req.body.param))
+      }
+    } else {
+      res.redirect('/')
+    }
+  } catch (err) {
+    console.error(err.message)
+    res.send({ code: 1, output: `Could not get the preview: ${err.message}` })
   }
 })
 

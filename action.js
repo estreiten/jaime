@@ -24,6 +24,7 @@ const getActions = async () => {
       cron: action.cron,
       multiple: !!action.multiple,
       required: !!action.required,
+      confirm: !!action.confirm,
       subgroup: action.group,
       bot: null
     }

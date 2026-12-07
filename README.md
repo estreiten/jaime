@@ -90,6 +90,9 @@ Add ``required: true`` so nothing checked is not allowed: the RUN button stays d
 A ``---`` line in ``params.txt`` is shown as a separator (e.g. to put group options like "All" at the end).<br>
 Both work for local and bot actions.
 
+### Confirmation before running
+With ``confirm: true`` in the action config, RUN first asks for confirmation. If the action folder has a ``preview.sh``, it runs first (with the same parameter as ``run.sh``) and its output is shown in the dialog: make it show what ``run.sh`` would do without changing anything (a dry run). If ``preview.sh`` fails (exit code other than 0) the action can't be confirmed.<br>
+
 ### Action groups
 You can group actions by the system where they are hosted.<br>
 To do so, you only need to define the ``name`` property at the root of the config file. <br>

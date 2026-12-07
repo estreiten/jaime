@@ -252,26 +252,77 @@ const updateParamsSummary = (checkboxEl) => {
     runEl.classList.toggle('btn-disabled', count === 0)
   }
 }
-const triggerAction = async (btnEl, actionKey, bot) => {
-   if (!btnEl.classList.contains('btn-disabled')) {
-    btnEl.classList.add('btn-disabled')
-    btnEl.innerHTML = '<div class="icon icon-progress">⌛</div>' + btnEl.innerHTML
-    let params = bot !== null ? {key: actionKey, bot} : {key: actionKey}
-    const selectEl = Array.from(btnEl.parentNode.children).find(node => node.tagName === 'SELECT')
-    const multipleEl = Array.from(btnEl.parentNode.children).find(node => node.classList && node.classList.contains('params-multiple'))
-    if (selectEl && selectEl.value) {
-      params.param = selectEl.value
-    } else if (multipleEl) {
-      // Checked values, comma separated; nothing checked = no param (the script runs over all)
-      const checked = Array.from(multipleEl.querySelectorAll('input[type="checkbox"]:checked')).map(el => el.value)
-      if (checked.length > 0) {
-        params.param = checked.join(',')
-      }
+// Params chosen next to the RUN button (select or checkbox list)
+const actionParams = (btnEl, actionKey, bot) => {
+  let params = bot !== null && bot !== undefined ? {key: actionKey, bot} : {key: actionKey}
+  const selectEl = Array.from(btnEl.parentNode.children).find(node => node.tagName === 'SELECT')
+  const multipleEl = Array.from(btnEl.parentNode.children).find(node => node.classList && node.classList.contains('params-multiple'))
+  if (selectEl && selectEl.value) {
+    params.param = selectEl.value
+  } else if (multipleEl) {
+    // Checked values, comma separated; nothing checked = no param (the script runs over all)
+    const checked = Array.from(multipleEl.querySelectorAll('input[type="checkbox"]:checked')).map(el => el.value)
+    if (checked.length > 0) {
+      params.param = checked.join(',')
     }
-    request('/action','post', params).then(() => {
-      setTimeout(() => { location.reload() }, 1000 * 60 * 1)
-    })
   }
+  return params
+}
+
+const escapeHtml = (txt) => String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+
+// "confirm: true" actions: shows what the action would do (its preview.sh) and waits for Confirm/Cancel
+const confirmAction = (name, server, params) => new Promise(async (resolve) => {
+  const titleEl = document.getElementById('dialog-title')
+  const contentEl = document.getElementById('dialog-content')
+  const dialogEl = document.getElementById('dialog')
+  const paramTxt = params.param ? ` (${escapeHtml(params.param)})` : ''
+  titleEl.innerHTML = `Run "${escapeHtml(name)}"${paramTxt}${server ? ` on ${escapeHtml(server)}` : ''}?`
+  contentEl.innerHTML = '<div class="pa-4">⌛ Checking what it will do...</div>'
+  dialogEl.style.display = 'flex'
+  dialogEl.onConfirmClose = () => resolve(false)   // closing the dialog = cancel
+  let preview = { code: 0, output: '' }
+  try {
+    preview = JSON.parse(await request('/preview', 'post', params))
+  } catch (err) {
+    preview = { code: 1, output: 'Could not get the preview.' }
+  }
+  const ok = preview.code === 0
+  contentEl.innerHTML = `
+    ${preview.output ? `<pre class="preview-output${ok ? '' : ' preview-error'}">${escapeHtml(preview.output.trim())}</pre>` : ''}
+    ${ok ? '' : '<div class="pa-2">The preview failed: the action was not run.</div>'}
+    <div class="flex justify-spaceEvenly mt-4 mb-2">
+      <div class="btn secondary" id="confirm-cancel">CANCEL</div>
+      ${ok ? '<div class="btn primary" id="confirm-ok">▶ CONFIRM</div>' : ''}
+    </div>`
+  const close = (result) => {
+    dialogEl.onConfirmClose = null
+    dialogEl.style.display = 'none'
+    resolve(result)
+  }
+  document.getElementById('confirm-cancel').onclick = () => close(false)
+  if (ok) {
+    document.getElementById('confirm-ok').onclick = () => close(true)
+  }
+})
+
+const triggerAction = async (btnEl, actionKey, bot) => {
+  if (btnEl.classList.contains('btn-disabled')) {
+    return
+  }
+  const params = actionParams(btnEl, actionKey, bot)
+  if (btnEl.hasAttribute('data-confirm')) {
+    const confirmed = await confirmAction(btnEl.getAttribute('data-name'), btnEl.getAttribute('data-server'), params)
+    if (!confirmed) {
+      return
+    }
+  }
+  btnEl.classList.add('btn-disabled')
+  btnEl.setAttribute('data-running', '')
+  btnEl.innerHTML = '<div class="icon icon-progress">⌛</div>' + btnEl.innerHTML
+  request('/action','post', params).then(() => {
+    setTimeout(() => { location.reload() }, 1000 * 60 * 1)
+  })
 }
 
 const toggleAction = async (el, actionKey, bot) => {
@@ -292,7 +343,12 @@ const toggleAction = async (el, actionKey, bot) => {
 const closeDialog = (ev) => {
   ev.preventDefault();
   if (ev.target.id === 'dialog' || ev.target.classList.contains('modal-close')) {
-    document.getElementById('dialog').style.display = 'none'
+    const dialogEl = document.getElementById('dialog')
+    dialogEl.style.display = 'none'
+    if (dialogEl.onConfirmClose) {
+      dialogEl.onConfirmClose()
+      dialogEl.onConfirmClose = null
+    }
   }
 }
 

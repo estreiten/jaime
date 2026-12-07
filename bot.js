@@ -30,6 +30,7 @@ const getInfo = async () => {
               logs: action.logs,
               cron: action.cron,
               subgroup: action.group,
+              confirm: !!action.confirm,
               bot: index
             }
             if (!!action.cron) {
@@ -145,6 +146,25 @@ module.exports = {
         resolve(200)
       }
     })
+  },
+  // Output of the bot action's preview.sh: { code, output }
+  previewAction: async (botIndex, actionKey, param) => {
+    if (botIndex >= config.length) {
+      return { code: 1, output: 'Unknown bot' }
+    }
+    const botConfig = config[botIndex]
+    const resp = await util.request({
+      hostname: botConfig.host,
+      port: botConfig.port,
+      path: `/preview?token=${botConfig.token}`,
+      method: 'POST',
+      data: { key: actionKey, param }
+    })
+    try {
+      return JSON.parse(resp)
+    } catch (e) {
+      return { code: 1, output: `The bot did not return a preview: ${resp}` }
+    }
   },
   toggleAction: async (botIndex, actionKey) => {
     return new Promise((resolve) => {
