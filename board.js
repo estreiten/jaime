@@ -30,7 +30,7 @@ const runBtnClass = (action, status) => {
   return (status == -1 || needsParam ? ' btn-disabled' : '')
 }
 const runBtnData = (action, status) => (status == -1 ? ' data-running' : '') + (action.multiple && action.required ? ' data-needs-param' : '') +
-  (action.confirm ? ` data-confirm data-name="${action.name}" data-server="${action.group || ''}"` : '')
+  (action.confirm ? ` data-confirm data-name="${action.name}" data-server="${action.steps ? '' : (action.group || '')}"` : '')
 
 const getStatusTxt = (status) => {
   if (isNaN(status)) {
@@ -123,7 +123,7 @@ const actionsBtns = (actions) => {
     const status = hasLogs ? action.logs[0].status : -2
     const needsParam = action.multiple && action.required
     html += `<div class="btn primary flex mr-2 mb-2${status === -1 || needsParam ? ' btn-disabled' : ''}"
-              ${needsParam ? 'title="Choose what to run in the DETAIL view"' : ''}${action.confirm ? ` data-confirm data-name="${action.name}" data-server="${action.group || ''}"` : ''}
+              ${needsParam ? 'title="Choose what to run in the DETAIL view"' : ''}${action.confirm ? ` data-confirm data-name="${action.name}" data-server="${action.steps ? '' : (action.group || '')}"` : ''}
               onclick="triggerAction(this, '${action.key}'${action.bot  !== undefined ? ', ' + action.bot : ''})">
               ${status === -1 ? '<div class="icon icon-progress">⌛</div>' : ''}
               ${action.name.toUpperCase()}

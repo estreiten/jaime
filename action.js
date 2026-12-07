@@ -5,6 +5,13 @@ const actions = require('./config').actions;
 const { spawnScript, killScript } = require('./runner');
 const botManager = require('./bot.js');
 const notifierService = require('./notifier');
+const workflowManager = require('./workflow')({
+  serverName,
+  localActions: actions || [],
+  execute: (...args) => execute(...args),
+  getLogList: (actionKey) => getLogList(actionKey),
+  log: (...args) => log(...args)
+});
 
 const log = (file, txt) => {
   let line = `${new Date().toUTCString()}\n`
@@ -26,28 +33,32 @@ const getActions = async () => {
       required: !!action.required,
       confirm: !!action.confirm,
       subgroup: action.group,
+      steps: action.steps,
       bot: null
     }
     if (!!action.cron) {
       out.isPaused = isPaused(action.key)
     }
-    if (!!serverName) {
+    if (action.steps) {
+      out.group = 'Workflows'   // they don't belong to one server
+    } else if (!!serverName) {
       out.group = serverName
     }
     const paramsPath = `${__dirname}/actions/${action.key}/params.txt`
     if (fs.existsSync(paramsPath)) {
       const paramsFile = fs.readFileSync(paramsPath, 'utf8')
-      out.params = paramsFile.split(/\r?\n/)
+      out.params = paramsFile.split(/\r?\n/).map(p => p.trim()).filter(p => p)   // no blank lines (e.g. the final newline)
     }
     return out
   }) : []
   const botActions = await botManager.getActions()
-  return myActions.length > 0 ? myActions.concat(botActions) : botActions
+  // Workflows go last, in their own box
+  return myActions.filter(action => !action.steps).concat(botActions, myActions.filter(action => action.steps))
 }
 
 const afterScript = (code, logFile, logName, action, path, param, lock, runErrorHandler) => {
   const result = code === 0 ? 'succeded' : code === 10 ? 'succeded, re-run requested' : code === 3 ? 'succeded with warnings' : 'failed'
-  log(logFile, `==== The "${action.name}" action script ${result} ====`)
+  log(logFile, `==== The "${action.name}" ${action.steps ? 'workflow' : 'action script'} ${result} ====`)
   const newLog = `${logName}-${code === null ? 1 : code}.log`
   fs.renameSync(logFile, newLog)
   if (code === 10) {
@@ -75,7 +86,11 @@ const runScript = async (action, path, param) => {
   const scriptFile = `${path}/run.sh`
   const logName = `${path}/logs/${(new Date()).getTime()}`
   const logFile = `${logName}.log`
-  if (fs.existsSync(scriptFile)) {
+  if (action.steps) {
+    log(logFile, `The "${action.name}" workflow is starting${param ? ` (${param})` : ''}`)
+    const code = await workflowManager.run(action, logFile, param)
+    afterScript(code, logFile, logName, action, path, param, lock)
+  } else if (fs.existsSync(scriptFile)) {
     log(logFile, `The "${action.name}" action script is starting`)
     let hasWarning = false
     let runErrorHandler = false
@@ -160,7 +175,7 @@ const execute = (actionKey, param, tries = 3) => {
     if (fs.existsSync(lock)) {
       if (tries > 0) {
         setTimeout(() => {
-          execute(action, --tries)
+          execute(actionKey, param, --tries)
         }, 1000 * 60 * 10)
       } else {
         console.error(`Run aborted. The "${action.name}" action has been running a previous script for more than 30 minutes`)
@@ -201,6 +216,12 @@ const isPaused = (actionKey) => {
   }
 }
 
+const getLogList = (actionKey) => {
+  const logsPath = `${__dirname}/actions/${actionKey}/logs`
+  const logFiles = fs.readdirSync(logsPath)
+  return logFiles.map(logFile => logFile.substring(0, logFile.length-4))  //remove file extension
+}
+
 const getLogs = (actionKey) => {
   let logs = []
   const logsPath = `${__dirname}/actions/${actionKey}/logs`
@@ -227,11 +248,8 @@ module.exports = {
     const logFile = logFiles.find(logFile => logFile.startsWith(date))
     return `actions/${actionKey}/logs/${logFile}`
   },
-  getLogList: (actionKey) => {
-    const logsPath = `${__dirname}/actions/${actionKey}/logs`
-    const logFiles = fs.readdirSync(logsPath)
-    return logFiles.map(logFile => logFile.substring(0, logFile.length-4))  //remove file extension
-  },
+  getLogList: (actionKey) => getLogList(actionKey),
+  previewWorkflow: (action, param) => workflowManager.preview(action, param),
   isPaused,
   initScheduler: async () => {
     const actions = await getActions()
@@ -248,7 +266,7 @@ module.exports = {
           })
         } else {
           if (!isPaused(action.key)) {
-            execute(action.key, 0) //don't retry if locked
+            execute(action.key, undefined, 0) //don't retry if locked
           }
         }
       });

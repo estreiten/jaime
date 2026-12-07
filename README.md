@@ -93,6 +93,21 @@ Both work for local and bot actions.
 ### Confirmation before running
 With ``confirm: true`` in the action config, RUN first asks for confirmation. If the action folder has a ``preview.sh``, it runs first (with the same parameter as ``run.sh``) and its output is shown in the dialog: make it show what ``run.sh`` would do without changing anything (a dry run). If ``preview.sh`` fails (exit code other than 0) the action can't be confirmed.<br>
 
+### Workflows
+An action with ``steps`` runs other actions one after another, of this Jaime or of its bots, and goes on only if the previous one succeeded (warnings allowed). It's shown in its own "Workflows" box and works like any action (``params.txt``, ``multiple``, ``required``, ``confirm``, schedule, logs); it needs its folder (``actions/<key>/logs``) but no script. Its log includes each step's log.
+
+    { name: 'Deploy to uat', key: 'deploy-uat', multiple: true, confirm: true, steps: [
+      { bot: 'AG-W25', action: 'send-site-dlls', param: 'uat:{param}' },
+      { bot: 'AG-U25', action: 'update-dlls', timeout: 30 },
+      { action: 'smoke-test' }
+    ] }
+
+* ``bot``: the bot's ``name``; without it the step is an action of this Jaime.
+* ``param``: what the step action receives; ``{param}`` is replaced by the workflow's chosen param. Without it the step gets no param.
+* ``timeout``: minutes to wait for the step to end (default 120).
+
+With ``confirm``, the preview shows the steps and the first step's ``preview.sh`` output (the next ones depend on what the previous ones do).
+
 ### Action groups
 You can group actions by the system where they are hosted.<br>
 To do so, you only need to define the ``name`` property at the root of the config file. <br>

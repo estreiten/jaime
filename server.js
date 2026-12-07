@@ -190,7 +190,7 @@ app.post('/preview', async (req, res) => {
       if (req.body.bot === undefined) {
         const action = !!req.body.key && config.actions.find(action => action.key === req.body.key)
         if (action && !(action.required && !req.body.param)) {
-          res.send(await runPreview(action, req.body.param))
+          res.send(action.steps ? await actionManager.previewWorkflow(action, req.body.param) : await runPreview(action, req.body.param))
         } else {
           res.sendStatus(400)
         }
