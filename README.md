@@ -108,6 +108,16 @@ An action with ``steps`` runs other actions one after another, of this Jaime or 
 
 With ``confirm``, the preview shows the steps and the first step's ``preview.sh`` output (the next ones depend on what the previous ones do).
 
+### Board
+* Each server box shows its IP next to its name: the bots' ``host`` (resolved if it's a name) and, for this Jaime, ``host`` in the config or else its first IPv4.
+* An env can have ``links`` (shown as buttons on its card), ``{host}`` being the IP of its server:
+
+      env: { develop: { ..., links: [{ name: 'AGSites', url: 'http://{host}' }] } }
+
+  It works the same in the bots' env config.
+* The board refreshes itself when something starts or ends (also schedules or runs by someone else): it checks every 5 seconds while something is running and every 30 seconds otherwise, and waits while you're choosing something. Bots need the ``/state`` endpoint (bot version with ``state.js``); an old bot is just left out of the check.
+* ``simpleView: false`` in the config hides the SIMPLE tab (only DETAIL).
+
 ### Action groups
 You can group actions by the system where they are hosted.<br>
 To do so, you only need to define the ``name`` property at the root of the config file. <br>

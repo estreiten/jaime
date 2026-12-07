@@ -32,6 +32,8 @@ const request = (url, method, data, file = false) => {
         }
         parseDates()
         loadOperations()
+        restoreActionTab()
+        watchState()
       } else {
         return response.text()
       }
@@ -320,8 +322,9 @@ const triggerAction = async (btnEl, actionKey, bot) => {
   btnEl.classList.add('btn-disabled')
   btnEl.setAttribute('data-running', '')
   btnEl.innerHTML = '<div class="icon icon-progress">⌛</div>' + btnEl.innerHTML
+  resetControls(btnEl.parentNode)
   request('/action','post', params).then(() => {
-    setTimeout(() => { location.reload() }, 1000 * 60 * 1)
+    watchState(true)   // the board reloads as soon as the action starts, and again when it ends
   })
 }
 
@@ -353,6 +356,7 @@ const closeDialog = (ev) => {
 }
 
 const actionTab = (id) => {
+  sessionStorage['actionTab'] = id
   const others = id === 'actionGrid' ? ['actionButtons'] : ['actionGrid']
   for (let index = 0; index < others.length; index++) {
     const otherTabId = others[index];
@@ -392,3 +396,78 @@ document.addEventListener('click', (event) => {
     }
   })
 })
+
+// SIMPLE/DETAIL tab chosen, kept when the board is redrawn
+const restoreActionTab = () => {
+  if (sessionStorage['actionTab'] === 'actionButtons' && document.getElementById('actionButtons')) {
+    actionTab('actionButtons')
+  }
+}
+
+// Auto refresh: the board polls /state (latest log of every env and action, here and in the bots) and redraws
+// itself when it changes, i.e. when something starts or ends (also schedules or someone else's runs).
+// Every 5 s while something is running or was just triggered, every 30 s otherwise.
+// It waits while the user is choosing something (open dialog or list, a changed param or version).
+let stateTimer = null
+
+const userIsBusy = () => {
+  const dialogEl = document.getElementById('dialog')
+  if (dialogEl && dialogEl.style.display === 'flex') {
+    return true
+  }
+  if (document.querySelector('details.params-multiple[open]')) {
+    return true
+  }
+  const main = document.querySelector('main')
+  const changed = Array.from(main.querySelectorAll('input, select')).some(el => {
+    if (el.tagName === 'SELECT') {
+      const defaultIndex = Array.from(el.options).findIndex(option => option.defaultSelected)
+      return el.selectedIndex !== (defaultIndex === -1 ? 0 : defaultIndex)
+    }
+    if (el.type === 'checkbox') {
+      return el.checked !== el.defaultChecked
+    }
+    return el.value !== el.defaultValue
+  })
+  return changed || ['SELECT', 'INPUT'].includes(document.activeElement && document.activeElement.tagName)
+}
+
+// Back to the defaults (after triggering, so the controls don't hold the refresh)
+const resetControls = (containerEl) => {
+  containerEl.querySelectorAll('input[type="checkbox"]').forEach(el => { el.checked = el.defaultChecked })
+  containerEl.querySelectorAll('select').forEach(el => {
+    const defaultIndex = Array.from(el.options).findIndex(option => option.defaultSelected)
+    el.selectedIndex = defaultIndex === -1 ? 0 : defaultIndex
+  })
+  const multipleEl = containerEl.querySelector('.params-multiple')
+  if (multipleEl) {
+    multipleEl.querySelector('summary').textContent = multipleEl.hasAttribute('data-required') ? 'Select' : 'All'
+  }
+}
+
+const watchState = (fast = false) => {
+  clearTimeout(stateTimer)
+  const stateEl = document.getElementById('board-state')
+  if (!stateEl) {
+    return
+  }
+  const every = fast || stateEl.hasAttribute('data-running') ? 5000 : 30000
+  stateTimer = setTimeout(async () => {
+    const currentEl = document.getElementById('board-state')
+    if (!currentEl) {
+      return
+    }
+    try {
+      const resp = JSON.parse(await request('/state'))
+      if (resp.state !== currentEl.getAttribute('data-state')) {
+        if (userIsBusy()) {
+          return watchState(true)   // try again in a moment
+        }
+        return request('/router')  // redraws the board (and starts watching again)
+      }
+    } catch (err) {
+      // the server may be restarting: keep watching
+    }
+    watchState(fast)
+  }, every)
+}

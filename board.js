@@ -1,5 +1,21 @@
 const envManager = require('./env.js');
 const actionManager = require('./action.js');
+const config = require('./config');
+const { ownIp } = require('./host');
+const boardState = require('./boardState');
+
+const escapeAttr = (txt) => String(txt).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')
+
+// "links" in an env config: [{ name: 'AGSites', url: 'http://{host}' }]; {host} = the IP of the server the env is on
+const envLinksHtml = (env) => {
+  if (!Array.isArray(env.links) || env.links.length === 0) {
+    return ''
+  }
+  const host = env.bot !== undefined ? env.host : ownIp()
+  return '<div class="flex justify-center flex-wrap my-2">' + env.links.map(link =>
+    `<a class="btn condensed secondary env-link mx-1" href="${escapeAttr(String(link.url).split('{host}').join(host || ''))}" target="_blank" rel="noopener">🌐<span class="ml-2">${link.name || 'Open'}</span></a>`
+  ).join('') + '</div>'
+}
 
 // Display only: "1.2" is shown as "1.2.0"; the real version is still what gets selected and sent
 const displayVersion = (version) => /^\d+\.\d+$/.test(version) ? `${version}.0` : version
@@ -58,7 +74,8 @@ const environmentsHtml = async () => {
         isRunning = true
       }
       html += `<div class="flex-column mr-4 mb-2 py-2 px-4 list-item align-center bg-${statusTxt}">
-                <div class="title full-width text-center header">${env.name.toUpperCase()}</div>`
+                <div class="title full-width text-center header">${env.name.toUpperCase()}</div>
+                ${envLinksHtml(env)}`
       if (!!env.versioning && !!env.releases) {
         html += `<div id="${env.name.toLowerCase()}Version" class="select-container"
                     style="grid-template-areas:
@@ -252,7 +269,8 @@ const actionsCatalog = (actions) => {
 const actionGroupHtml = (group, actions, renderFn, cls) => {
   let html = `<div class="flex flex-column container-embed mb-2 mr-2 ${cls || ''}">`
   if (group !== 'undefined') {
-    html += `<h4 class="text-header ma-0">${group}</h4>`
+    const host = actions[0] && actions[0].host
+    html += `<h4 class="text-header ma-0">${group}${host ? `<span class="server-ip">${host}</span>` : ''}</h4>`
   }
   const bySubgroup = actions.groupBy('subgroup').undefinedFirst()
   let first = true
@@ -267,24 +285,25 @@ const actionGroupHtml = (group, actions, renderFn, cls) => {
   return html
 }
 
+// "simpleView: false" in the config hides the SIMPLE tab (only DETAIL)
 const actionsHtml = async () => {
   const actions = await actionManager.getActions()
   const actionsByGroup = actions.groupBy('group').undefinedFirst()
-  let html = `<div class="tabs">
+  const simpleView = config.simpleView !== false
+  const isRunning = actions.some(action => !!action.logs && action.logs.length > 0 && action.logs[0].status == -1)
+  let html = ''
+  if (simpleView) {
+    html += `<div class="tabs">
                 <div class="tab" onclick="actionTab('actionButtons')">SIMPLE</div>
                 <div class="tab selected" onclick="actionTab('actionGrid')">DETAIL</div>
               </div>
               <div id="actionButtons" class= "flex flex-wrap hidden">`
-  let isRunning = false
-  for (const group in actionsByGroup) {
-    const groupActions = actionsByGroup[group];
-    if ((groupActions.length > 0) && (groupActions[0].status == -1)) {
-      isRunning = true
+    for (const group in actionsByGroup) {
+      html += actionGroupHtml(group, actionsByGroup[group], actionsBtns)
     }
-    html += actionGroupHtml(group, groupActions, actionsBtns)
+    html += '</div>'
   }
-  html += `</div>
-          <div id="actionGrid" class= "flex flex-wrap">`
+  html += '<div id="actionGrid" class= "flex flex-wrap">'
   for (const group in actionsByGroup) {
     const groupActions = actionsByGroup[group];
     html += actionGroupHtml(group, groupActions, actionsGrid, 'grid-container')
@@ -320,9 +339,8 @@ module.exports = {
     const actsHtml = await actionsHtml()
     html += actsHtml.html + '</div>' + dialog()
     isRunning = isRunning || actsHtml.isRunning
-    if (isRunning) {
-      html += '<script>setTimeout(location.reload, 1000 * 60 * 5)</script>'
-    }
+    // Signature of the latest logs: the page polls /state and reloads when it changes (public/script.js)
+    html += `<div id="board-state" class="hidden" data-state="${escapeAttr(await boardState())}"${isRunning ? ' data-running' : ''}></div>`
     return html
   }
 }

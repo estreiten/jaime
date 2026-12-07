@@ -4,6 +4,7 @@ const hookListener = require('./push-hook.js');
 const authService = require('./auth.js');
 const envManager = require('./env.js');
 const botManager = require('./bot.js');
+const boardState = require('./boardState');
 const actionManager = require('./action.js');
 const { runPreview } = require('./preview');
 const board = require('./board.js');
@@ -48,6 +49,20 @@ app.get('/router', async (req, res) => {
     } else {
       res.setHeader('view', 'login')
       res.sendFile('views/login.html', {root: '.'})
+    }
+  } catch (err) {
+    console.error(err.message)
+    res.sendStatus(500)
+  }
+})
+
+// The board polls this to reload itself when something starts or ends
+app.get('/state', async (req, res) => {
+  try {
+    if (authorized(req)) {
+      res.send({ state: await boardState() })
+    } else {
+      res.sendStatus(403)
     }
   } catch (err) {
     console.error(err.message)

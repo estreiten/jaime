@@ -5,6 +5,7 @@ const actions = require('./config').actions;
 const { spawnScript, killScript } = require('./runner');
 const botManager = require('./bot.js');
 const notifierService = require('./notifier');
+const { ownIp } = require('./host');
 const workflowManager = require('./workflow')({
   serverName,
   localActions: actions || [],
@@ -34,6 +35,7 @@ const getActions = async () => {
       confirm: !!action.confirm,
       subgroup: action.group,
       steps: action.steps,
+      host: action.steps ? undefined : ownIp(),
       bot: null
     }
     if (!!action.cron) {

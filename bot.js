@@ -1,4 +1,5 @@
 const util = require('./utils.js')
+const { resolveIp } = require('./host')
 const config = require('./config.js').bots
 let botsInfo = null
 
@@ -15,9 +16,11 @@ const getInfo = async () => {
           method: 'GET',
         })
         const botInfo = JSON.parse(resp)
+        const host = await resolveIp(botConfig.host)
         if (botInfo.env.length > 0) {
           const botEnvs = botInfo.env.map(env => {
             env.bot = index
+            env.host = host
             return env
           })
           info.envs = info.envs.concat(botEnvs)
@@ -31,6 +34,7 @@ const getInfo = async () => {
               cron: action.cron,
               subgroup: action.group,
               confirm: !!action.confirm,
+              host,
               bot: index
             }
             if (!!action.cron) {
@@ -146,6 +150,28 @@ module.exports = {
         resolve(200)
       }
     })
+  },
+  // Latest log of each env/action of every bot (see the bot's state.js); a bot that doesn't answer is left out
+  getStates: async () => {
+    let states = {}
+    for (let index = 0; index < (config || []).length; index++) {
+      const botConfig = config[index]
+      try {
+        const resp = await util.request({
+          hostname: botConfig.host,
+          port: botConfig.port,
+          path: `/state?token=${botConfig.token}`,
+          method: 'GET'
+        })
+        const botState = JSON.parse(resp)
+        for (const key in botState) {
+          states[`${index}:${key}`] = botState[key]
+        }
+      } catch (err) {
+        states[`${index}`] = 'not answering'
+      }
+    }
+    return states
   },
   // Output of the bot action's preview.sh: { code, output }
   previewAction: async (botIndex, actionKey, param) => {
